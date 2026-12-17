@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hospital Appointment Booking System</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+  body{background:#eef2f5}
+  header{background:#0088ff;color:#fff;padding:15px;text-align:center;font-size:22px;font-weight:bold}
+  .container{max-width:1000px;margin:15px auto;padding:0 15px}
+  .dashboard{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:15px}
+  .card{flex:1;min-width:180px;padding:18px;border-radius:10px;color:#fff}
+  .card p{font-size:14px}.card h2{font-size:28px;margin-top:5px}
+  .blue{background:#0090ff}.green{background:#0a7a3a}.yellow{background:#f5b301}.red{background:#d92b2b}
+  .box{background:#fff;padding:18px;border-radius:10px;margin-bottom:15px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  .box h3{margin-bottom:12px;font-size:19px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  input,select{flex:1;min-width:140px;padding:10px;border:1px solid #ddd;border-radius:6px;outline:none}
+  input:focus{border-color:#0088ff}
+  button{width:100%;padding:12px;border:none;border-radius:6px;color:#fff;font-size:15px;cursor:pointer}
+  .btn-blue{background:#0088ff}.btn-green{background:#0a7a3a}.btn-red{background:#d92b2b}.btn-dark{background:#222}
+  .btn-clear{width:auto;background:#222;margin-top:10px;padding:10px 18px}
+  table{width:100%;border-collapse:collapse;margin-top:10px}
+  th,td{padding:10px;text-align:left;border-bottom:1px solid #eee;font-size:14px}
+  th{background:#f9f9f9}
+  .del{background:#e74c3c;padding:5px 10px;border:none;color:#fff;border-radius:4px;cursor:pointer}
+  .total{font-size:18px;font-weight:bold;margin:10px 0}
+</style>
+</head>
+<body>
+
+<header>🏥 Hospital Appointment Booking System</header>
+
+<div class="container">
+
+  <h2 style="margin:10px 0">Dashboard</h2>
+  <div class="dashboard">
+    <div class="card blue"><p>Total Patients</p><h2 id="totalPatients">0</h2></div>
+    <div class="card green"><p>Total Doctors</p><h2 id="totalDoctors">4</h2></div>
+    <div class="card yellow"><p>Today's Appointments</p><h2 id="todayApp">0</h2></div>
+    <div class="card red"><p>Total Collection</p><h2 id="totalCollection">Rs. 0</h2></div>
+  </div>
+  <button class="btn-clear" onclick="clearAllHistory()">🗑️ Clear All History</button>
+  <br><br>
+
+  <div class="box">
+    <h3>2. Patient Registration</h3>
+    <div class="row">
+      <input id="pName" placeholder="Patient Name">
+      <input id="pAge" placeholder="Age" type="number">
+      <select id="pGender"><option>Male</option><option>Female</option><option>Other</option></select>
+      <input id="pPhone" placeholder="Phone No">
+    </div>
+    <div class="row">
+      <input id="pAddress" placeholder="Address" style="flex:2">
+      <input id="pDisease" placeholder="Disease / Problem">
+    </div>
+    <button class="btn-blue" onclick="addPatient()">Add Patient</button>
+  </div>
+
+  <div class="box">
+    <h3>5. Patient List / Search</h3>
+    <input id="search" placeholder="Search by name..." onkeyup="displayPatients()" style="width:100%">
+    <table>
+      <tr><th>Name</th><th>Age</th><th>Gender</th><th>Phone</th><th>Disease</th><th>Delete</th></tr>
+      <tbody id="patientTable"></tbody>
+    </table>
+  </div>
+
+  <div class="box">
+    <h3>3. Doctor List</h3>
+    <table>
+      <tr><th>Doctor</th><th>Specialization</th><th>Fees</th><th>Time</th></tr>
+      <tbody id="doctorTable"></tbody>
+    </table>
+  </div>
+
+  <div class="box">
+    <h3>4. Appointment Booking</h3>
+    <div class="row">
+      <select id="appPatient"><option value="">Select Patient</option></select>
+      <select id="appDoctor"></select>
+      <input id="appDate" type="date">
+    </div>
+    <button class="btn-green" onclick="bookAppointment()">Book Appointment</button>
+    <table>
+      <tr><th>Patient</th><th>Doctor</th><th>Date</th><th>Delete</th></tr>
+      <tbody id="appointmentTable"></tbody>
+    </table>
+  </div>
+
+  <div class="box">
+    <h3>6. Billing / Payment</h3>
+    <div class="row">
+      <input id="consultFee" type="number" placeholder="Consultation Fee - 500" oninput="calcBill()">
+      <input id="medicineFee" type="number" placeholder="Medicine - 500" oninput="calcBill()">
+      <input id="otherFee" type="number" placeholder="Other - 200" oninput="calcBill()">
+    </div>
+    <div class="total" id="totalBillText">Total Bill: Rs. 0</div>
+    <button class="btn-red" onclick="payBill()">Pay & Add To Collection</button>
+    <p id="billMsg" style="margin-top:8px;color:green;font-weight:bold"></p>
+  </div>
+
+</div>
+
+<script>
+let doctors = [
+  {name:"Dr. Sharma", spec:"Heart", fees:500, time:"10 AM - 1 PM"},
+  {name:"Dr. Priya", spec:"Child", fees:400, time:"11 AM - 2 PM"},
+  {name:"Dr. Amit", spec:"General", fees:300, time:"9 AM - 12 PM"},
+  {name:"Dr. Sneha", spec:"Skin", fees:600, time:"4 PM - 7 PM"},
+];
+
+let patients = JSON.parse(localStorage.getItem("hospital_patients") || "[]");
+let appointments = JSON.parse(localStorage.getItem("hospital_appointments") || "[]");
+let collection = parseInt(localStorage.getItem("hospital_collection") || "0");
+
+function saveAll(){
+  localStorage.setItem("hospital_patients", JSON.stringify(patients));
+  localStorage.setItem("hospital_appointments", JSON.stringify(appointments));
+  localStorage.setItem("hospital_collection", collection);
+}
+
+function updateDashboard(){
+  document.getElementById("totalPatients").innerText = patients.length;
+  document.getElementById("totalDoctors").innerText = doctors.length;
+  let today = new Date().toISOString().slice(0,10);
+  let todayCount = appointments.filter(a => a.date === today).length;
+  document.getElementById("todayApp").innerText = todayCount;
+  document.getElementById("totalCollection").innerText = "Rs. " + collection.toLocaleString("en-IN");
+}
+
+function addPatient(){
+  let name = document.getElementById("pName").value.trim();
+  let age = document.getElementById("pAge").value;
+  let gender = document.getElementById("pGender").value;
+  let phone = document.getElementById("pPhone").value;
+  let address = document.getElementById("pAddress").value;
+  let disease = document.getElementById("pDisease").value;
+  if(!name){ alert("Patient Name likho"); return; }
+  patients.push({name, age, gender, phone, address, disease});
+  saveAll(); displayPatients(); updateDashboard(); fillPatientDropdown();
+  document.getElementById("pName").value=""; document.getElementById("pAge").value="";
+  document.getElementById("pPhone").value=""; document.getElementById("pAddress").value=""; document.getElementById("pDisease").value="";
+  alert("Patient Added!");
+}
+
+function displayPatients(){
+  let q = document.getElementById("search").value.toLowerCase();
+  let html = "";
+  patients.forEach((p, i) => {
+    if(p.name.toLowerCase().includes(q)){
+      html += `<tr><td>${p.name}</td><td>${p.age}</td><td>${p.gender}</td><td>${p.phone}</td><td>${p.disease}</td><td><button class="del" onclick="deletePatient(${i})">Delete</button></td></tr>`;
+    }
+  });
+  document.getElementById("patientTable").innerHTML = html || "<tr><td colspan='6'>No Patient Found</td></tr>";
+}
+
+function deletePatient(index){
+  if(!confirm("Is patient ka appointment + history bhi delete karna hai?")) return;
+  let name = patients[index].name;
+  patients.splice(index, 1);
+  appointments = appointments.filter(a => a.patient !== name);
+  saveAll(); displayPatients(); displayAppointments(); updateDashboard(); fillPatientDropdown();
+}
+
+function displayDoctors(){
+  document.getElementById("doctorTable").innerHTML = doctors.map(d =>
+    `<tr><td>${d.name}</td><td>${d.spec}</td><td>Rs. ${d.fees}</td><td>${d.time}</td></tr>`).join("");
+  let sel = document.getElementById("appDoctor");
+  sel.innerHTML = doctors.map(d => `<option value="${d.name} - ${d.spec} - Rs.${d.fees}|${d.fees}">${d.name} - ${d.spec} - Rs.${d.fees}</option>`).join("");
+}
+
+function fillPatientDropdown(){
+  let sel = document.getElementById("appPatient");
+  sel.innerHTML = `<option value="">Select Patient</option>` + patients.map(p => `<option>${p.name}</option>`).join("");
+}
+
+function bookAppointment(){
+  let patient = document.getElementById("appPatient").value;
+  let docVal = document.getElementById("appDoctor").value;
+  let date = document.getElementById("appDate").value;
+  if(!patient || !date){ alert("Patient aur Date select karo"); return; }
+  let fees = parseInt(docVal.split("|")[1]);
+  appointments.push({patient, doctor: docVal.split("|")[0], fees, date});
+  collection += fees;
+  saveAll(); displayAppointments(); updateDashboard();
+  alert("Appointment Booked! Rs." + fees + " Added to Collection");
+}
+
+function displayAppointments(){
+  document.getElementById("appointmentTable").innerHTML = appointments.map((a,i) =>
+    `<tr><td>${a.patient}</td><td>${a.doctor}</td><td>${a.date}</td><td><button class="del" onclick="deleteAppointment(${i})">Delete</button></td></tr>`
+  ).join("") || "<tr><td colspan='4'>No Appointments</td></tr>";
+}
+
+function deleteAppointment(index){
+  if(!confirm("Ye appointment delete karna hai? Fees bhi collection se kam ho jayega.")) return;
+  collection -= appointments[index].fees;
+  if(collection < 0) collection = 0;
+  appointments.splice(index, 1);
+  saveAll(); displayAppointments(); updateDashboard();
+}
+
+function calcBill(){
+  let a = parseInt(document.getElementById("consultFee").value || 0);
+  let b = parseInt(document.getElementById("medicineFee").value || 0);
+  let c = parseInt(document.getElementById("otherFee").value || 0);
+  document.getElementById("totalBillText").innerText = "Total Bill: Rs. " + (a+b+c).toLocaleString("en-IN");
+  return a+b+c;
+}
+
+function payBill(){
+  let total = calcBill();
+  if(total <= 0){ alert("Bill 0 hai"); return; }
+  collection += total;
+  saveAll(); updateDashboard();
+  document.getElementById("billMsg").innerText = "✅ Paid Rs." + total + " - Added to Collection";
+  document.getElementById("consultFee").value=""; document.getElementById("medicineFee").value=""; document.getElementById("otherFee").value="";
+  document.getElementById("totalBillText").innerText = "Total Bill: Rs. 0";
+}
+
+function clearAllHistory(){
+  if(!confirm("Kya saara history - Patient, Appointment, Collection sab clear karna hai?")) return;
+  patients = []; appointments = []; collection = 0;
+  localStorage.removeItem("hospital_patients");
+  localStorage.removeItem("hospital_appointments");
+  localStorage.removeItem("hospital_collection");
+  saveAll(); displayPatients(); displayAppointments(); updateDashboard(); fillPatientDropdown();
+  alert("Sab Clear Ho Gaya! Ab Dashboard 0 dikhega.");
+}
+
+displayDoctors(); displayPatients(); displayAppointments(); updateDashboard(); fillPatientDropdown();
+document.getElementById("appDate").value = new Date().toISOString().slice(0,10);
+</script>
+</body>
+</html>
